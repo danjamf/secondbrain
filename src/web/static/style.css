@@ -1,0 +1,258 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    background: #0f0f0f;
+    color: #e0e0e0;
+    line-height: 1.6;
+    min-height: 100vh;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 3rem;
+}
+
+header h1 {
+    font-size: 2.5rem;
+    font-weight: 300;
+    color: #fff;
+    letter-spacing: 0.1em;
+}
+
+.subtitle {
+    color: #666;
+    margin-top: 0.5rem;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1rem;
+    margin-bottom: 3rem;
+}
+
+.stat-card {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 8px;
+    padding: 1.5rem;
+    text-align: center;
+    transition: border-color 0.2s;
+}
+
+.stat-card:hover {
+    border-color: #3a3a3a;
+}
+
+.stat-value {
+    font-size: 2rem;
+    font-weight: 600;
+    color: #fff;
+}
+
+.stat-label {
+    font-size: 0.85rem;
+    color: #666;
+    margin-top: 0.25rem;
+}
+
+section {
+    margin-bottom: 3rem;
+}
+
+h2 {
+    font-size: 1.25rem;
+    font-weight: 500;
+    color: #888;
+    margin-bottom: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.memory-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.memory-item {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 6px;
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.memory-item:hover {
+    border-color: #444;
+    background: #1f1f1f;
+}
+
+.memory-type {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-weight: 600;
+    min-width: 90px;
+    text-align: center;
+}
+
+.type-conversation { background: #1a3a4a; color: #4a9aba; }
+.type-project_note { background: #1a4a2a; color: #4aba6a; }
+.type-decision { background: #4a3a1a; color: #ba9a4a; }
+.type-fact { background: #3a1a4a; color: #9a4aba; }
+
+.memory-title {
+    flex: 1;
+    font-weight: 500;
+    color: #e0e0e0;
+}
+
+.memory-date {
+    font-size: 0.85rem;
+    color: #555;
+}
+
+.tags-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.tag {
+    background: #2a2a2a;
+    color: #aaa;
+    padding: 0.4rem 0.8rem;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+    cursor: pointer;
+}
+
+.tag:hover {
+    background: #3a3a3a;
+    color: #fff;
+}
+
+.tag-count {
+    color: #666;
+    margin-left: 0.25rem;
+}
+
+.filters {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.filters select,
+.filters input,
+.filters button {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    color: #e0e0e0;
+    padding: 0.6rem 1rem;
+    border-radius: 6px;
+    font-size: 0.9rem;
+}
+
+.filters input {
+    flex: 1;
+}
+
+.filters button {
+    background: #2a2a2a;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.filters button:hover {
+    background: #3a3a3a;
+}
+
+.loading, .empty {
+    color: #555;
+    text-align: center;
+    padding: 2rem;
+}
+
+.memory-detail {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+}
+
+.memory-detail-content {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 8px;
+    padding: 2rem;
+    max-width: 700px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+.memory-detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+}
+
+.memory-detail h3 {
+    font-size: 1.5rem;
+    font-weight: 500;
+    color: #fff;
+}
+
+.close-btn {
+    background: none;
+    border: none;
+    color: #666;
+    font-size: 1.5rem;
+    cursor: pointer;
+    padding: 0.25rem 0.5rem;
+}
+
+.close-btn:hover {
+    color: #fff;
+}
+
+.memory-detail-body {
+    color: #ccc;
+    white-space: pre-wrap;
+    line-height: 1.8;
+}
+
+.memory-detail-meta {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid #2a2a2a;
+    font-size: 0.85rem;
+    color: #666;
+}

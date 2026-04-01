@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "secondbrain": {
+      "command": "/Users/dan.cuddeford/Downloads/secondbrain/.venv/bin/python",
+      "args": [
+        "/Users/dan.cuddeford/Downloads/secondbrain/run_mcp.py",
+        "--api-key",
+        "test-secret-key-123"
+      ]
+    }
+  }
+}

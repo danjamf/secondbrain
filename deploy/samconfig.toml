@@ -1,0 +1,20 @@
+# SAM configuration file
+# Run: sam deploy --guided (first time) or sam deploy (subsequent)
+
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "secondbrain"
+resolve_s3 = true
+s3_prefix = "secondbrain"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+disable_rollback = false
+parameter_overrides = "WebPassword=\"CHANGE_ME_BEFORE_DEPLOY\""
+image_repositories = []
+
+[default.build.parameters]
+use_container = false
+
+[default.global.parameters]
+region = "us-west-2"
