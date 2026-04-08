@@ -24,8 +24,8 @@ if ! aws sts get-caller-identity &> /dev/null; then
 fi
 
 # Prompt for required values if not set
-if [ -z "$SECONDBRAIN_PASSWORD" ]; then
-    read -sp "Enter password for web UI: " SECONDBRAIN_PASSWORD
+if [ -z "$PASSWORD" ]; then
+    read -sp "Enter password for web UI: " PASSWORD
     echo ""
 fi
 
@@ -53,7 +53,7 @@ sam deploy \
     --stack-name secondbrain \
     --capabilities CAPABILITY_IAM \
     --parameter-overrides \
-        "WebPassword=$SECONDBRAIN_PASSWORD" \
+        "Password=$PASSWORD" \
         "GitHubOwner=$GITHUB_OWNER" \
         "GitHubRepo=$GITHUB_REPO" \
         "GitHubToken=$GITHUB_TOKEN" \

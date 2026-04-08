@@ -3,7 +3,7 @@ import base64
 import os
 import secrets
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Header, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from ..storage.github_storage import GitHubStorage
@@ -12,8 +12,7 @@ from ..storage.git_storage import MemoryType
 router = APIRouter()
 
 # Auth config
-API_KEY = os.getenv("SECONDBRAIN_API_KEY")
-WEB_PASSWORD = os.getenv("SECONDBRAIN_WEB_PASSWORD") or API_KEY
+PASSWORD = os.getenv("SECONDBRAIN_PASSWORD")
 
 # GitHub config
 GITHUB_OWNER = os.getenv("SECONDBRAIN_GITHUB_OWNER", "")
@@ -43,25 +42,18 @@ def get_storage() -> GitHubStorage:
     return _storage
 
 
-def verify_auth(
-    request: Request,
-    x_api_key: Optional[str] = Header(None),
-):
-    """Verify auth via X-API-Key header OR Basic Auth."""
-    if not API_KEY and not WEB_PASSWORD:
+def verify_auth(request: Request):
+    """Verify auth via Basic Auth."""
+    if not PASSWORD:
         return True
 
-    if x_api_key and API_KEY:
-        if secrets.compare_digest(x_api_key, API_KEY):
-            return True
-
     auth_header = request.headers.get("Authorization", "")
-    if auth_header.startswith("Basic ") and WEB_PASSWORD:
+    if auth_header.startswith("Basic "):
         try:
             encoded = auth_header[6:]
             decoded = base64.b64decode(encoded).decode("utf-8")
             _, password = decoded.split(":", 1)
-            if secrets.compare_digest(password, WEB_PASSWORD):
+            if secrets.compare_digest(password, PASSWORD):
                 return True
         except Exception:
             pass

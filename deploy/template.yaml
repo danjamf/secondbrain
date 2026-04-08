@@ -3,10 +3,10 @@ Transform: AWS::Serverless-2016-10-31
 Description: Second Brain - Personal knowledge database with GitHub-backed storage
 
 Parameters:
-  WebPassword:
+  Password:
     Type: String
     NoEcho: true
-    Description: Password for web UI and API authentication
+    Description: Password for web UI authentication
 
   GitHubOwner:
     Type: String
@@ -39,8 +39,7 @@ Resources:
       Description: Second Brain API (GitHub-backed)
       Environment:
         Variables:
-          SECONDBRAIN_WEB_PASSWORD: !Ref WebPassword
-          SECONDBRAIN_API_KEY: !Ref WebPassword
+          SECONDBRAIN_PASSWORD: !Ref Password
           SECONDBRAIN_GITHUB_OWNER: !Ref GitHubOwner
           SECONDBRAIN_GITHUB_REPO: !Ref GitHubRepo
           SECONDBRAIN_GITHUB_TOKEN: !Ref GitHubToken

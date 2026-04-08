@@ -13,15 +13,15 @@ app = FastAPI(title="Second Brain", version="0.2.0")
 
 security = HTTPBasic()
 
-WEB_PASSWORD = os.getenv("SECONDBRAIN_WEB_PASSWORD") or os.getenv("SECONDBRAIN_API_KEY")
+PASSWORD = os.getenv("SECONDBRAIN_PASSWORD")
 
 
 def verify_password(credentials: HTTPBasicCredentials = Depends(security)):
     """Verify HTTP Basic Auth credentials."""
-    if not WEB_PASSWORD:
+    if not PASSWORD:
         return True
 
-    if not secrets.compare_digest(credentials.password, WEB_PASSWORD):
+    if not secrets.compare_digest(credentials.password, PASSWORD):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid password",

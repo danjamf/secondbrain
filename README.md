@@ -158,8 +158,7 @@ You'll be prompted for:
 
 | Variable | Description |
 |----------|-------------|
-| `SECONDBRAIN_WEB_PASSWORD` | Web UI password |
-| `SECONDBRAIN_API_KEY` | API key (defaults to web password) |
+| `SECONDBRAIN_PASSWORD` | Password for web UI |
 | `SECONDBRAIN_GITHUB_OWNER` | GitHub username/org |
 | `SECONDBRAIN_GITHUB_REPO` | Repo name (default: `secondbrain-data`) |
 | `SECONDBRAIN_GITHUB_TOKEN` | GitHub token (required for private repos) |
