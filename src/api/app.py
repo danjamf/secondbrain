@@ -7,24 +7,21 @@ from fastapi.requests import Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pathlib import Path
 
-from ..db import init_db
 from .routes import router
 
-app = FastAPI(title="Second Brain", version="0.1.0")
+app = FastAPI(title="Second Brain", version="0.2.0")
 
 security = HTTPBasic()
 
-WEB_PASSWORD = os.getenv("SECONDBRAIN_WEB_PASSWORD") or os.getenv("SECONDBRAIN_API_KEY")
+PASSWORD = os.getenv("SECONDBRAIN_PASSWORD")
 
 
 def verify_password(credentials: HTTPBasicCredentials = Depends(security)):
     """Verify HTTP Basic Auth credentials."""
-    if not WEB_PASSWORD:
-        # No password configured = auth disabled
+    if not PASSWORD:
         return True
 
-    # Username can be anything, we only check password
-    if not secrets.compare_digest(credentials.password, WEB_PASSWORD):
+    if not secrets.compare_digest(credentials.password, PASSWORD):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid password",
@@ -40,11 +37,6 @@ templates_path = Path(__file__).parent.parent / "web" / "templates"
 
 app.mount("/static", StaticFiles(directory=static_path), name="static")
 templates = Jinja2Templates(directory=templates_path)
-
-
-@app.on_event("startup")
-def startup():
-    init_db()
 
 
 @app.get("/")

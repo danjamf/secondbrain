@@ -1,6 +1,7 @@
+"""MCP server for Second Brain with git-based storage."""
 import json
-import sys
 import os
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -8,41 +9,27 @@ from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import Tool, TextContent
 
-from src.db import get_db_context, init_db, Memory, Tag, Source, MemoryType
+from src.storage import GitStorage, Memory, MemoryType
 
 server = Server("secondbrain")
 
-# API key set via CLI argument
-_api_key: str | None = None
+# Configuration set via CLI arguments
+_repo_path: str | None = None
+_auto_push: bool = True
 
 
-def set_api_key(key: str):
-    """Set the API key (called from run_mcp.py with CLI arg)."""
-    global _api_key
-    _api_key = key
+def configure(repo_path: str, auto_push: bool = True):
+    """Configure the storage (called from run_mcp.py with CLI args)."""
+    global _repo_path, _auto_push
+    _repo_path = repo_path
+    _auto_push = auto_push
 
 
-def is_authenticated() -> bool:
-    """Check if a valid API key has been provided."""
-    return _api_key is not None and len(_api_key) > 0
-
-
-def get_or_create_tag(db, name: str) -> Tag:
-    tag = db.query(Tag).filter(Tag.name == name.lower().strip()).first()
-    if not tag:
-        tag = Tag(name=name.lower().strip())
-        db.add(tag)
-        db.flush()
-    return tag
-
-
-def get_or_create_source(db, name: str) -> Source:
-    source = db.query(Source).filter(Source.name == name).first()
-    if not source:
-        source = Source(name=name)
-        db.add(source)
-        db.flush()
-    return source
+def get_storage() -> GitStorage:
+    """Get the configured storage instance."""
+    if not _repo_path:
+        raise RuntimeError("Storage not configured. Set repo path via --repo argument.")
+    return GitStorage(_repo_path)
 
 
 @server.list_tools()
@@ -152,7 +139,7 @@ async def list_tools():
                 "type": "object",
                 "properties": {
                     "id": {
-                        "type": "integer",
+                        "type": "string",
                         "description": "ID of the memory to update"
                     },
                     "title": {
@@ -183,11 +170,33 @@ async def list_tools():
                 "type": "object",
                 "properties": {
                     "id": {
-                        "type": "integer",
+                        "type": "string",
                         "description": "ID of the memory to delete"
                     }
                 },
                 "required": ["id"]
+            }
+        ),
+        Tool(
+            name="get_memory",
+            description="Get a specific memory by its ID.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "ID of the memory to retrieve"
+                    }
+                },
+                "required": ["id"]
+            }
+        ),
+        Tool(
+            name="sync",
+            description="Pull latest changes from the remote repository.",
+            inputSchema={
+                "type": "object",
+                "properties": {}
             }
         ),
     ]
@@ -195,129 +204,108 @@ async def list_tools():
 
 @server.call_tool()
 async def call_tool(name: str, arguments: dict):
-    if not is_authenticated():
+    try:
+        storage = get_storage()
+    except RuntimeError as e:
         return [TextContent(type="text", text=json.dumps({
-            "error": "Unauthorized",
-            "message": "Server not authenticated. API key required via --api-key argument."
+            "error": "Not configured",
+            "message": str(e)
         }, indent=2))]
 
-    init_db()
-
     if name == "store_memory":
-        with get_db_context() as db:
-            memory_type = MemoryType(arguments["type"])
-            source = get_or_create_source(db, arguments.get("source", "mcp")) if arguments.get("source") else None
-            tags = [get_or_create_tag(db, t) for t in arguments.get("tags", [])]
-
-            memory = Memory(
-                type=memory_type,
-                title=arguments["title"],
-                content=arguments["content"],
-                context=arguments.get("context"),
-                source=source,
-                tags=tags,
-            )
-            db.add(memory)
-            db.flush()
-            result = {"status": "stored", "id": memory.id, "title": memory.title}
+        memory = Memory(
+            id="",  # Will be generated
+            type=MemoryType(arguments["type"]),
+            title=arguments["title"],
+            content=arguments["content"],
+            context=arguments.get("context"),
+            source=arguments.get("source", "mcp"),
+            tags=arguments.get("tags", []),
+        )
+        stored = storage.store(memory, auto_push=_auto_push)
+        result = {"status": "stored", "id": stored.id, "title": stored.title}
         return [TextContent(type="text", text=json.dumps(result, indent=2))]
 
     elif name == "search_memories":
-        with get_db_context() as db:
-            query = db.query(Memory)
-
-            if arguments.get("type"):
-                query = query.filter(Memory.type == MemoryType(arguments["type"]))
-            if arguments.get("tag"):
-                query = query.join(Memory.tags).filter(Tag.name == arguments["tag"].lower())
-            if arguments.get("query"):
-                search_term = f"%{arguments['query']}%"
-                query = query.filter(
-                    (Memory.title.ilike(search_term)) | (Memory.content.ilike(search_term))
-                )
-
-            limit = arguments.get("limit", 10)
-            memories = query.order_by(Memory.created_at.desc()).limit(limit).all()
-            result = [m.to_dict() for m in memories]
+        memory_type = MemoryType(arguments["type"]) if arguments.get("type") else None
+        memories = storage.search(
+            query=arguments.get("query"),
+            memory_type=memory_type,
+            tag=arguments.get("tag"),
+            limit=arguments.get("limit", 10),
+        )
+        result = [m.to_dict() for m in memories]
         return [TextContent(type="text", text=json.dumps(result, indent=2))]
 
     elif name == "get_context":
-        with get_db_context() as db:
-            topic = arguments["topic"]
-            include_types = arguments.get("include_types")
+        topic = arguments["topic"]
+        include_types = arguments.get("include_types")
 
-            query = db.query(Memory)
-            if include_types:
-                query = query.filter(Memory.type.in_([MemoryType(t) for t in include_types]))
+        memories = storage.search(query=topic, limit=10)
 
-            search_term = f"%{topic}%"
-            memories = query.filter(
-                (Memory.title.ilike(search_term)) |
-                (Memory.content.ilike(search_term)) |
-                (Memory.context.ilike(search_term))
-            ).order_by(Memory.created_at.desc()).limit(10).all()
+        if include_types:
+            type_set = {MemoryType(t) for t in include_types}
+            memories = [m for m in memories if m.type in type_set]
 
-            result = {
-                "topic": topic,
-                "memories_found": len(memories),
-                "memories": [m.to_dict() for m in memories]
-            }
+        result = {
+            "topic": topic,
+            "memories_found": len(memories),
+            "memories": [m.to_dict() for m in memories]
+        }
         return [TextContent(type="text", text=json.dumps(result, indent=2))]
 
     elif name == "list_tags":
-        with get_db_context() as db:
-            from sqlalchemy import func
-            tags = db.query(Tag.name, func.count(Memory.id).label("count")).join(
-                Memory.tags
-            ).group_by(Tag.name).order_by(func.count(Memory.id).desc()).all()
-            result = [{"name": t.name, "count": t.count} for t in tags]
+        result = storage.get_tags()
         return [TextContent(type="text", text=json.dumps(result, indent=2))]
 
     elif name == "get_stats":
-        with get_db_context() as db:
-            from sqlalchemy import func
-            total = db.query(func.count(Memory.id)).scalar() or 0
-            by_type = db.query(Memory.type, func.count(Memory.id)).group_by(Memory.type).all()
-            result = {
-                "total_memories": total,
-                "by_type": {t.value: c for t, c in by_type}
-            }
+        result = storage.get_stats()
         return [TextContent(type="text", text=json.dumps(result, indent=2))]
 
     elif name == "update_memory":
-        with get_db_context() as db:
-            memory = db.query(Memory).filter(Memory.id == arguments["id"]).first()
-            if not memory:
-                return [TextContent(type="text", text=json.dumps({
-                    "error": "Not found",
-                    "message": f"Memory with id {arguments['id']} not found"
-                }, indent=2))]
+        updates = {}
+        if "title" in arguments:
+            updates["title"] = arguments["title"]
+        if "content" in arguments:
+            updates["content"] = arguments["content"]
+        if "context" in arguments:
+            updates["context"] = arguments["context"]
+        if "tags" in arguments:
+            updates["tags"] = arguments["tags"]
 
-            if "title" in arguments:
-                memory.title = arguments["title"]
-            if "content" in arguments:
-                memory.content = arguments["content"]
-            if "context" in arguments:
-                memory.context = arguments["context"]
-            if "tags" in arguments:
-                memory.tags = [get_or_create_tag(db, t) for t in arguments["tags"]]
+        memory = storage.update(arguments["id"], updates, auto_push=_auto_push)
+        if not memory:
+            return [TextContent(type="text", text=json.dumps({
+                "error": "Not found",
+                "message": f"Memory with id {arguments['id']} not found"
+            }, indent=2))]
 
-            db.flush()
-            result = {"status": "updated", "memory": memory.to_dict()}
+        result = {"status": "updated", "memory": memory.to_dict()}
         return [TextContent(type="text", text=json.dumps(result, indent=2))]
 
     elif name == "delete_memory":
-        with get_db_context() as db:
-            memory = db.query(Memory).filter(Memory.id == arguments["id"]).first()
-            if not memory:
-                return [TextContent(type="text", text=json.dumps({
-                    "error": "Not found",
-                    "message": f"Memory with id {arguments['id']} not found"
-                }, indent=2))]
+        memory = storage.delete(arguments["id"], auto_push=_auto_push)
+        if not memory:
+            return [TextContent(type="text", text=json.dumps({
+                "error": "Not found",
+                "message": f"Memory with id {arguments['id']} not found"
+            }, indent=2))]
 
-            title = memory.title
-            db.delete(memory)
-            result = {"status": "deleted", "id": arguments["id"], "title": title}
+        result = {"status": "deleted", "id": arguments["id"], "title": memory.title}
+        return [TextContent(type="text", text=json.dumps(result, indent=2))]
+
+    elif name == "get_memory":
+        memory = storage.get(arguments["id"])
+        if not memory:
+            return [TextContent(type="text", text=json.dumps({
+                "error": "Not found",
+                "message": f"Memory with id {arguments['id']} not found"
+            }, indent=2))]
+        return [TextContent(type="text", text=json.dumps(memory.to_dict(), indent=2))]
+
+    elif name == "sync":
+        storage.pull()
+        result = {"status": "synced", "message": "Pulled latest changes from remote"}
         return [TextContent(type="text", text=json.dumps(result, indent=2))]
 
     return [TextContent(type="text", text=f"Unknown tool: {name}")]

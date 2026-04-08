@@ -23,15 +23,28 @@ if ! aws sts get-caller-identity &> /dev/null; then
     exit 1
 fi
 
-# Prompt for password if not set
-if [ -z "$SECONDBRAIN_PASSWORD" ]; then
-    read -sp "Enter password for web UI: " SECONDBRAIN_PASSWORD
+# Prompt for required values if not set
+if [ -z "$PASSWORD" ]; then
+    read -sp "Enter password for web UI: " PASSWORD
+    echo ""
+fi
+
+if [ -z "$GITHUB_OWNER" ]; then
+    read -p "Enter GitHub owner (username/org): " GITHUB_OWNER
+fi
+
+if [ -z "$GITHUB_REPO" ]; then
+    GITHUB_REPO="secondbrain-data"
+fi
+
+if [ -z "$GITHUB_TOKEN" ]; then
+    read -sp "Enter GitHub token (leave empty for public repo): " GITHUB_TOKEN
     echo ""
 fi
 
 # Build
 echo "Building Lambda package..."
-sam build --template-file template.yaml --use-container
+sam build --template-file template.yaml
 
 # Deploy
 echo "Deploying to AWS..."
@@ -39,7 +52,11 @@ sam deploy \
     --template-file .aws-sam/build/template.yaml \
     --stack-name secondbrain \
     --capabilities CAPABILITY_IAM \
-    --parameter-overrides "WebPassword=$SECONDBRAIN_PASSWORD" \
+    --parameter-overrides \
+        "Password=$PASSWORD" \
+        "GitHubOwner=$GITHUB_OWNER" \
+        "GitHubRepo=$GITHUB_REPO" \
+        "GitHubToken=$GITHUB_TOKEN" \
     --resolve-s3
 
 echo ""
